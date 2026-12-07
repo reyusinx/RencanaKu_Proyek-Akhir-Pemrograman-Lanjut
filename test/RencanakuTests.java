@@ -136,6 +136,59 @@ public class RencanakuTests {
             harusLempar(DataTidakValidException.class, () -> p.tandaiSelesai("T404"));
         });
 
+        // ---- Regression + fitur baru (M14) ----
+        uji("T14 parseDependensi: token kosong dibuang (T001,,T002 / ,T001 / spasi)", () -> {
+            cek(Planner.parseDependensi("T001,,T002").equals(List.of("T001", "T002")), "T001,,T002");
+            cek(Planner.parseDependensi(",t001").equals(List.of("T001")), ",t001");
+            cek(Planner.parseDependensi("  ").isEmpty(), "blank");
+            cek(Planner.parseDependensi("").isEmpty(), "kosong");
+        });
+
+        uji("T15 batas jam: jadwal 20-21 valid, 20-22 ditolak, konstanta konsisten", () -> {
+            Planner p = new Planner(HARI);
+            p.tambahJadwal("K01", "Malam", 20, 21);
+            harusLempar(DataTidakValidException.class, () -> p.tambahJadwal("K02", "X", 20, 22));
+            cek(Planner.SLOT_MIN == 8 && Planner.SLOT_MAX == 20, "SLOT salah");
+            cek(!p.hitungSlotKosong().contains(20), "jam20 harusnya terisi");
+        });
+
+        uji("T16 hapusTugas: tugas tanpa dependen berhasil dihapus dari Map dan List", () -> {
+            Planner p = new Planner(HARI);
+            p.tambahTask("T001", "A", 1, 1, List.of(), Energi.RENDAH);
+            p.hapusTugas("T001");
+            cek(p.getTugas().isEmpty() && p.getAktivitas().isEmpty(), "masih tersisa");
+            cek(!p.buatFakta().contains("tugas(t001)."), "masih diekspor");
+        });
+
+        uji("T17 hapusTugas: ditolak jika masih jadi dependensi (termasuk dependen yang sudah selesai)", () -> {
+            Planner p = new Planner(HARI);
+            p.tambahTask("T001", "A", 1, 1, List.of(), Energi.RENDAH);
+            p.tambahTask("T002", "B", 1, 1, List.of("T001"), Energi.RENDAH);
+            harusLempar(DataTidakValidException.class, () -> p.hapusTugas("T001"));
+            p.tandaiSelesai("T002");
+            harusLempar(DataTidakValidException.class, () -> p.hapusTugas("T001"));
+            cek(p.getTugas().containsKey("T001"), "T001 ikut terhapus");
+            p.hapusTugas("T002");   // dependen dihapus dulu, lalu T001 boleh
+            p.hapusTugas("T001");
+            cek(p.getTugas().isEmpty(), "harusnya kosong");
+        });
+
+        uji("T18 hapusTugas ID tidak ada -> DataTidakValidException", () -> {
+            Planner p = new Planner(HARI);
+            harusLempar(DataTidakValidException.class, () -> p.hapusTugas("T404"));
+        });
+
+        uji("T19 hapusJadwal: slot kosong kembali; ID salah/ID tugas ditolak", () -> {
+            Planner p = new Planner(HARI);
+            p.tambahJadwal("K01", "Kuliah", 13, 15);
+            p.tambahTask("T001", "A", 1, 1, List.of(), Energi.RENDAH);
+            harusLempar(DataTidakValidException.class, () -> p.hapusJadwal("K99"));
+            harusLempar(DataTidakValidException.class, () -> p.hapusJadwal("T001"));
+            p.hapusJadwal("K01");
+            cek(p.hitungSlotKosong().contains(13) && p.hitungSlotKosong().contains(14), "slot belum kembali");
+            cek(p.getTugas().containsKey("T001"), "tugas ikut terhapus");
+        });
+
         System.out.printf("%nLulus: %d, Gagal: %d%n", lulus, gagal);
         if (gagal > 0) System.exit(1);
     }

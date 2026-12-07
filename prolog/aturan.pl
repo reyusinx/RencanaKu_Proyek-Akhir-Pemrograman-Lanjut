@@ -64,3 +64,9 @@ urutan_ok([]).
 urutan_ok([T|Rest]) :-
     \+ ( member(X, Rest), dependensi_total(T, X) ),
     urutan_ok(Rest).
+
+% ---- R8 (FITUR BARU): saran urutan kerja hari ini = SATU urutan valid pertama.
+% Keluaran hanya urutan tugas (bukan jam). once/1 menghentikan backtracking
+% setelah solusi pertama, jadi tidak menyusun semua permutasi.
+saran_hari_ini(U) :-
+    once(urutan_valid(U)).

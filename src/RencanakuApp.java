@@ -1,13 +1,11 @@
 import java.nio.file.Path;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Scanner;
 
 /** Entry point: menu berulang. Input tidak valid tidak membuat program berhenti. */
 public class RencanakuApp {
-    private static final Path FILE_FAKTA = Path.of("prolog", "fakta.pl");
+    private static final Path FILE_FAKTA = Planner.FILE_FAKTA;
 
     private final Planner planner = new Planner(LocalDate.now());
     private final Scanner in = new Scanner(System.in);
@@ -23,6 +21,7 @@ public class RencanakuApp {
             System.out.println("1 Tambah tugas        2 Tambah jadwal tetap   3 Catat energi");
             System.out.println("4 Tandai selesai      5 Lihat prioritas       6 Ekspor fakta ke Prolog");
             System.out.println("7 Lihat slot kosong   8 Muat data contoh      9 Lihat semua aktivitas");
+            System.out.println("10 Hapus tugas        11 Hapus jadwal");
             System.out.println("0 Keluar");
             Integer pilihan = bacaAngka("Pilih menu: ");
             if (pilihan == null) continue;
@@ -37,6 +36,8 @@ public class RencanakuApp {
                     case 7 -> System.out.println("Slot kosong: " + planner.hitungSlotKosong().stream().map(Planner::slotProlog).toList());
                     case 8 -> { planner.muatDataContoh(); System.out.println("Data contoh dimuat."); }
                     case 9 -> planner.getAktivitas().forEach(a -> System.out.println(a.getDeskripsi()));
+                    case 10 -> hapusTugas();
+                    case 11 -> hapusJadwal();
                     case 0 -> jalan = false;
                     default -> System.out.println("Menu tidak dikenal.");
                 }
@@ -59,8 +60,7 @@ public class RencanakuApp {
         if (durasi == null || sisaHari == null) return;
         System.out.print("Dependensi (ID dipisah koma, kosongkan jika tidak ada): ");
         String dep = in.nextLine().trim();
-        List<String> daftarDep = new ArrayList<>();
-        if (!dep.isBlank()) Arrays.stream(dep.split(",")).map(s -> s.trim().toUpperCase()).forEach(daftarDep::add);
+        List<String> daftarDep = Planner.parseDependensi(dep);
         System.out.print("Kebutuhan energi (rendah/sedang/tinggi): ");
         Energi e = Energi.dari(in.nextLine());
         planner.tambahTask(id, judul, durasi, sisaHari, daftarDep, e);
@@ -91,6 +91,20 @@ public class RencanakuApp {
         System.out.print("ID tugas yang selesai: ");
         planner.tandaiSelesai(in.nextLine().trim().toUpperCase());
         System.out.println("Ditandai selesai.");
+    }
+
+    private void hapusTugas() throws DataTidakValidException {
+        System.out.print("ID tugas yang dihapus: ");
+        String id = in.nextLine().trim().toUpperCase();
+        planner.hapusTugas(id);
+        System.out.println("Tugas " + id + " dihapus.");
+    }
+
+    private void hapusJadwal() throws DataTidakValidException {
+        System.out.print("ID jadwal yang dihapus: ");
+        String id = in.nextLine().trim().toUpperCase();
+        planner.hapusJadwal(id);
+        System.out.println("Jadwal " + id + " dihapus.");
     }
 
     private void lihatPrioritas() {

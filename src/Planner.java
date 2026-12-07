@@ -12,8 +12,11 @@ import java.util.stream.IntStream;
 
 /** Pengelola koleksi aktivitas, validasi, pengurutan prioritas, perhitungan slot kosong, dan ekspor fakta ke Prolog. */
 public class Planner {
-    public static final int SLOT_MIN = 8;
-    public static final int SLOT_MAX = 20; // slot terakhir: jam20 (20:00-21:00)
+    // Sumber kebenaran rentang jam ada di FixedSchedule (JAM_MAX eksklusif -> slot terakhir = JAM_MAX - 1).
+    public static final int SLOT_MIN = FixedSchedule.JAM_MIN;
+    public static final int SLOT_MAX = FixedSchedule.JAM_MAX - 1; // slot terakhir: jam20 (20:00-21:00)
+    /** Lokasi file fakta Prolog, dipakai bersama oleh RencanakuApp dan RencanakuGUI. */
+    public static final Path FILE_FAKTA = Path.of("prolog", "fakta.pl");
 
     private final LocalDate hariIni;
     private final List<Activity> aktivitas = new ArrayList<>();          // loop polimorfik Task + FixedSchedule
@@ -74,6 +77,37 @@ public class Planner {
         Task t = tugas.get(id);
         if (t == null) throw new DataTidakValidException("Tugas '" + id + "' tidak ditemukan.");
         t.tandaiSelesai();
+    }
+
+    /** Hapus tugas. Ditolak jika tugas lain (selesai atau belum) masih menyimpan ID ini di dependensinya. */
+    public void hapusTugas(String id) throws DataTidakValidException {
+        Task t = tugas.get(id);
+        if (t == null) throw new DataTidakValidException("Tugas '" + id + "' tidak ditemukan.");
+        for (Task lain : tugas.values()) {
+            if (lain != t && lain.getDependensi().contains(id))
+                throw new DataTidakValidException("Tugas '" + id + "' tidak bisa dihapus: masih menjadi dependensi "
+                        + lain.getId() + ". Hapus " + lain.getId() + " lebih dulu.");
+        }
+        tugas.remove(id);
+        aktivitas.remove(t);
+    }
+
+    /** Hapus jadwal tetap berdasarkan ID. */
+    public void hapusJadwal(String id) throws DataTidakValidException {
+        FixedSchedule target = null;
+        for (Activity a : aktivitas)
+            if (a instanceof FixedSchedule f && f.getId().equals(id)) target = f;
+        if (target == null) throw new DataTidakValidException("Jadwal '" + id + "' tidak ditemukan.");
+        aktivitas.remove(target);
+    }
+
+    /** Pecah input dependensi "T001, T002" menjadi daftar ID; token kosong (mis. "T001,,T002") dibuang. */
+    public static List<String> parseDependensi(String teks) {
+        if (teks == null) return new ArrayList<>();
+        return java.util.Arrays.stream(teks.split(","))
+                .map(s -> s.trim().toUpperCase())
+                .filter(s -> !s.isEmpty())
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     private boolean idSudahDipakai(String id) {

@@ -41,6 +41,13 @@ jalankan_uji :-
     cek('Q9 ada_siklus(x1) pada data melingkar (tidak infinite loop)', uji_siklus),
     % Q10 tidak ada siklus pada data normal
     cek('Q10 ada_siklus(t003) = false', \+ ada_siklus(t003)),
+    % Q11 fitur baru: saran_hari_ini = satu urutan valid (t002 sebelum t003)
+    cek('Q11 saran_hari_ini(U): 3 tugas, t002 sebelum t003',
+        ( saran_hari_ini(U), length(U, 3),
+          nth0(I2, U, t002), nth0(I3, U, t003), I2 < I3 )),
+    % Q12 deterministik: tepat satu jawaban meski urutan_valid punya 3
+    cek('Q12 saran_hari_ini(U) tepat satu solusi',
+        ( findall(U, saran_hari_ini(U), L), length(L, 1) )),
     ( gagal(_) -> format("~nADA UJI GAGAL~n"), halt(1) ; format("~nSEMUA UJI LULUS~n") ).
 
 uji_siklus :-
